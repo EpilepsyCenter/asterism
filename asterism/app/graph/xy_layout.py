@@ -300,7 +300,7 @@ def build_xy(graph) -> tuple[list[Element], AxisRange]:
             if st.fill and len(pts_mean) > 1:
                 y0 = ymc(base_v)
                 poly = [(pts_mean[0][0], y0)] + pts_mean + [(pts_mean[-1][0], y0)]
-                cv.polygon(poly, fill=st.bar_fill if st.bar_fill != "#b4b4b4" else col, opacity=st.fill_alpha)
+                cv.polygon(poly, fill=st.bar_fill if st.bar_fill != "#b4b4b4" else (st.line_color or col), opacity=st.fill_alpha)
             for x0, y0, w, h in bars:
                 if h < 0.01:
                     continue                    # empty bin: nothing to draw
@@ -334,11 +334,11 @@ def build_xy(graph) -> tuple[list[Element], AxisRange]:
                 for k_ in sorted({k for _, _, k in rep_pts}):
                     line = [(x_, y_) for x_, y_, kk in rep_pts if kk == k_]
                     if len(line) > 1:
-                        cv.polyline(line, col, st.line_width, "round", dash)
+                        cv.polyline(line, st.line_color or col, st.line_width, "round", dash)
             elif st.connect and len(pts_mean) > 1 and not is_bar:
                 for run in runs:
                     if len(run) > 1:
-                        cv.polyline(run, col, st.line_width, "round", dash)
+                        cv.polyline(run, st.line_color or col, st.line_width, "round", dash)
             if st.show_points and not is_bar:
                 if show_reps and not with_mean:
                     for (x_, y_, _), rc in zip(rep_pts, rep_cols):
@@ -481,6 +481,15 @@ def _x_axis_numeric(spec, xm: XMap, pw: float, xy: float, yx: float) -> Element:
     lab_y = xy + down + 3.0 + TM.ascent(fs)
     x_start = yx if spec.frame != "offset" else 0.0
     ys = xy
+    rot = -ax.label_rotation                   # 0 | -45 | -90, as on column graphs
+
+    def place(v):
+        xc = xm(v)
+        if rot == 0:
+            return xc, lab_y, "middle"
+        if rot == -45:
+            return xc + TM.ascent(fs) * 0.35, lab_y - TM.ascent(fs) * 0.45, "end"
+        return xc + TM.cap_height(fs) / 2, lab_y - TM.ascent(fs), "end"
 
     def draw_x(cv):
         cv.line(x_start, ys, pw, ys, ac, aw)
@@ -493,11 +502,13 @@ def _x_axis_numeric(spec, xm: XMap, pw: float, xy: float, yx: float) -> Element:
                 cv.line(x, ys - up * 0.55, x, ys + down * 0.55, ac, aw)
         if ax.numbering:
             for v, s in zip(majors, labels):
-                cv.text(xm(v), lab_y, s, fs, anchor="middle")
+                px, py, anchor = place(v)
+                cv.text(px, py, s, fs, anchor=anchor, rotate=rot)
     xb = QRectF(x_start - 2, ys - up - 3, pw - x_start + 4, down + up + 6)
     if ax.numbering:
         for v, s in zip(majors, labels):
-            xb = xb.united(_text_rect(xm(v), lab_y, s, fs, "middle"))
+            px, py, anchor = place(v)
+            xb = xb.united(_text_rect(px, py, s, fs, anchor, rot))
     return Element("x-axis", "x-axis", xb, draw_x, _rect_path(xb), {"font_keys": ["x_labels"], "bottom": xb.bottom()})
 
 

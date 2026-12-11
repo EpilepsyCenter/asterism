@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import copy
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QLocale, QSize, Qt
 from PySide6.QtGui import QDoubleValidator, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFontComboBox,
                                QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
@@ -79,9 +79,24 @@ def shape_icon(shape: str) -> QIcon:
     return QIcon(pm)
 
 
+class _NumberValidator(QDoubleValidator):
+    """Accepts a point or a comma as the decimal mark, whatever the system's number format is.
+
+    The fields show numbers with a point. With the plain validator, on a system that uses a decimal
+    comma, a typed point was dropped without notice ("0.6" became "06")."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setLocale(QLocale.c())
+
+    def validate(self, text: str, pos: int):
+        state, _, p = super().validate(text.replace(",", "."), pos)
+        return state, text, p
+
+
 def num_edit(v: float) -> QLineEdit:
     e = QLineEdit(f"{v:g}")
-    e.setValidator(QDoubleValidator())
+    e.setValidator(_NumberValidator(e))
     e.setFixedWidth(110)
     return e
 
@@ -1018,6 +1033,14 @@ class FormatGraphDialog(SectionDialog):
         g.add((None, self.row_labels))
         g.add((None, self.by_row))
         g.add(("Line thickness:", self.line_w), ("Line style:", self.line_dash))
+        self.line_same = QCheckBox("The symbols' colour")
+        self.line_color = ColorButton()
+        lrow = QHBoxLayout()
+        lrow.setContentsMargins(0, 0, 0, 0)
+        lrow.addWidget(self.line_same)
+        lrow.addWidget(self.line_color)
+        lrow.addStretch(1)
+        g.add(("Line colour:", lrow))
         g.add((None, self.fill_area), ("Shading:", self.fill_alpha))
         lines_sec = Section("Lines and replicates")
         pl.addWidget(lines_sec)
@@ -1133,6 +1156,9 @@ class FormatGraphDialog(SectionDialog):
         self.plot_axis.currentIndexChanged.connect(self._store)
         self.in_legend.toggled.connect(self._store)
         self.gaps.toggled.connect(self._store)
+        self.line_same.toggled.connect(self._store)
+        self.line_same.toggled.connect(lambda on: self.line_color.setEnabled(not on))
+        self.line_color.colorChanged.connect(self._store)
         self.row_labels.toggled.connect(self._store)
         self.by_row.toggled.connect(self._store)
         if self.graph.table.table_type not in ("column", "grouped", "xy", "contingency"):
@@ -1153,6 +1179,8 @@ class FormatGraphDialog(SectionDialog):
             w.currentIndexChanged.connect(self._store)
         self.fill_alpha.valueChanged.connect(self._store)
         self.show_points.toggled.connect(lambda _on: self._sync_symbols())
+        self.connect_line.toggled.connect(lambda _on: self._sync_symbols())
+        self.fill_area.toggled.connect(lambda _on: self._sync_symbols())
         self.appearance.currentIndexChanged.connect(self._appearance_changed)
         return page
 
@@ -1320,6 +1348,9 @@ class FormatGraphDialog(SectionDialog):
         set_combo(self.plot_axis, st.axis)
         self.in_legend.setChecked(st.legend)
         self.gaps.setChecked(st.gaps)
+        self.line_same.setChecked(not st.line_color)
+        self.line_color.set_color(st.line_color or st.symbol_color)
+        self.line_color.setEnabled(bool(st.line_color))
         self.row_labels.setChecked(st.row_labels)
         self.by_row.setChecked(st.by_row)
         self.nudge.setValue(st.nudge)
@@ -1367,8 +1398,14 @@ class FormatGraphDialog(SectionDialog):
 
     def _sync_symbols(self) -> None:
         # Symbols matter when points are shown, and on box plots (values beyond the whiskers).
+        # On XY graphs the same colour draws the connecting line and the shaded area, so the
+        # colour must stay available when the points are hidden; size and shape do not apply then.
         box = self.appearance.currentData() == "box"
-        self.symbols_box.setEnabled(self.show_points.isChecked() or box)
+        points = self.show_points.isChecked() or box
+        line = self.xy and (self.connect_line.isChecked() or self.fill_area.isChecked())
+        self.symbols_box.setEnabled(points or line)
+        self.sym_shape.setEnabled(points)
+        self.sym_size.setEnabled(points)
 
     def _store(self, *_) -> None:
         if self._loading:
@@ -1388,6 +1425,7 @@ class FormatGraphDialog(SectionDialog):
             violin_quartiles=self.v_quart.currentData(), violin_median=self.v_median.currentData(),
             connect=self.connect_line.isChecked(), line_width=self.line_w.currentData(),
             line_dash=self.line_dash.currentData(), fill=self.fill_area.isChecked(),
+            line_color="" if self.line_same.isChecked() else self.line_color.color(),
             fill_alpha=self.fill_alpha.value() / 100, axis=self.plot_axis.currentData(),
             legend=self.in_legend.isChecked(), gaps=self.gaps.isChecked(), nudge=self.nudge.value(),
             row_labels=self.row_labels.isChecked(), by_row=self.by_row.isChecked(),

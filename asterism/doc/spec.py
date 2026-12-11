@@ -49,6 +49,7 @@ class DataSetStyle:
     connect: bool = False            # line joining the points (or means) in X order
     line_width: float = 1.0          # connecting line and fitted curve
     line_dash: str = "solid"         # solid | dash | dot
+    line_color: str = ""             # connecting line and shaded area; "" = the symbols' colour
     # fitted curve or regression line from a linked analysis (this graph only)
     curve_show: bool = True
     curve_color: str = ""            # "" = the data set's colour

@@ -1332,7 +1332,7 @@ def _legend(spec, table, plan: Plan, x0: float, y0: float) -> Element:
             elif kind == "line":
                 # the line stands for the fitted curve unless the points are connected
                 curve = not st.connect and st.curve_show
-                lc = (st.curve_color or st.symbol_color) if curve else st.symbol_color
+                lc = (st.curve_color or st.symbol_color) if curve else (st.line_color or st.symbol_color)
                 lw = (st.curve_width or st.line_width) if curve else st.line_width
                 ld = (st.curve_dash or st.line_dash) if curve else st.line_dash
                 cv.line(x0, yc, x0 + sw, yc, lc, max(lw, 1.0), "butt", None if ld == "solid" else ld)

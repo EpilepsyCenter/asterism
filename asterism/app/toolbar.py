@@ -241,6 +241,9 @@ class ToolPanel(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         scroll = QScrollArea()
+        # Clicking a tool must not move the keyboard focus here: that would end a text being edited
+        # on the graph before the tool (Superscript, Bold, a symbol) is applied to it.
+        scroll.setFocusPolicy(Qt.NoFocus)
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)

@@ -5,8 +5,28 @@ from __future__ import annotations
 import os
 import sys
 
-from PySide6.QtCore import QEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QObject
+from PySide6.QtGui import QKeyEvent
+from PySide6.QtWidgets import QApplication, QDoubleSpinBox
+
+
+class DecimalKeys(QObject):
+    """Lets a point or a comma be typed as the decimal mark in every number box.
+
+    A number box follows the system's number format. Where that format uses a comma, a typed
+    point was dropped without notice ("2.5" became 25), and the other way round."""
+
+    def eventFilter(self, obj, e):
+        if e.type() != QEvent.KeyPress or e.text() not in (".", ","):
+            return False
+        box = obj if isinstance(obj, QDoubleSpinBox) else obj.parent() if isinstance(obj.parent(), QDoubleSpinBox) else None
+        if box is None:
+            return False
+        mark = box.locale().decimalPoint()
+        if e.text() == mark:
+            return False
+        QApplication.sendEvent(obj, QKeyEvent(QEvent.KeyPress, e.key(), e.modifiers(), mark))
+        return True
 
 
 class App(QApplication):
@@ -20,6 +40,8 @@ class App(QApplication):
     def __init__(self, argv: list[str]):
         super().__init__(argv)
         self.launch_args = {os.path.abspath(a) for a in sys.argv[1:] + argv[1:]}
+        self._decimal_keys = DecimalKeys(self)
+        self.installEventFilter(self._decimal_keys)
 
     def event(self, e):
         if e.type() == QEvent.FileOpen and e.file():
